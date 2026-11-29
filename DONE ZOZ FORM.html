@@ -346,4 +346,474 @@
             <input type="url" id="scriptUrlInput" dir="ltr"
               placeholder="https://script.google.com/macros/s/...../exec"
               class="zoz-input flex-1 px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white text-left" />
-            <button type="
+            <button type="button" onclick="saveScriptUrl()"
+              class="px-4 py-2 rounded-xl bg-[#561449] text-white font-bold text-xs hover:bg-[#380E30] transition shrink-0 cursor-pointer">
+              حفظ الرابط
+            </button>
+          </div>
+          <p class="text-[11px] text-gray-500">
+            بعد نشر كود Apps Script داخل الشيت الجديد، يرجى لصق رابط Web App URL هنا والضغط على حفظ الرابط.
+          </p>
+        </div>
+
+        <div class="bg-[#FDF7FA] rounded-2xl p-4 border border-[#D8BFD2] space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-[#561449] text-sm">أكثر المجموعات استقطاباً للمتقدمين</h3>
+            <span id="totalLeadsCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#561449] text-white">0 تقديم</span>
+          </div>
+          <div id="topGroupsList" class="space-y-2 text-xs text-gray-600">
+            لا توجد بيانات مسجلة بعد على هذا المتصفح.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="text-center text-xs text-gray-500 py-6 space-y-2">
+    <div>© شركة ZOZ — إدارة الموارد البشرية (HR)</div>
+    <div>
+      <button type="button" onclick="openHrPanel()" class="text-xs text-gray-400 underline hover:text-[#561449] cursor-pointer">
+        دخول HR
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    const HR_PASSCODE = "ZOZ2026";
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzj-gSyLJcTbFs1R32tzczDmHGHya_K4uwkoLsMSDm608bksSISpKx6WC8J5a9LHvgW/exec";
+    const STORAGE_URL_KEY = "zoz_apps_script_url_v7";
+    const STORAGE_LEADS_KEY = "zoz_group_leads_stats_v7";
+
+    const SOURCE_CONFIG = {
+      "فيسبوك": {
+        label: "اسم مجموعة الفيسبوك أو الصفحة التي تم الاطلاع على الإعلان من خلالها",
+        placeholder: "مثال: مجموعة وظائف مبيعات مصر / وظائف القاهرة والجيزة...",
+        chips: ["مجموعة وظائف مبيعات مصر", "مجموعة وظائف القاهرة والجيزة", "وظائف مدينة نصر ومصر الجديدة", "وظائف 6 أكتوبر", "وظائف المعادي", "وظائف المهندسين"]
+      },
+      "واتساب": {
+        label: "اسم مجموعة الواتساب أو جهة إرسال الإعلان",
+        placeholder: "مثال: مجموعة ملتقى مسؤولي المبيعات / مجموعة وظائف القاهرة...",
+        chips: ["مجموعة ملتقى مسؤولي المبيعات", "مجموعة وظائف مبيعات وأوت دور", "مجموعة وظائف القاهرة", "رسالة من صديق"]
+      },
+      "تليجرام": {
+        label: "اسم قناة أو مجموعة التليجرام",
+        placeholder: "مثال: قناة وظائف مبيعات مصر / وظائف القاهرة...",
+        chips: ["قناة وظائف مبيعات مصر", "مجموعة تليجرام وظائف القاهرة", "وظائف السيلز في مصر"]
+      },
+      "لينكدإن": {
+        label: "اسم الصفحة أو مسؤول التوظيف على لينكدإن",
+        placeholder: "مثال: صفحة شركة ZOZ / LinkedIn Jobs / اسم مسؤول التوظيف...",
+        chips: ["LinkedIn Jobs", "صفحة شركة ZOZ", "منشور HR على لينكدإن"]
+      },
+      "ترشيح / إحالة": {
+        label: "اسم الموظف أو الصديق الذي قام بالترشيح للوظيفة",
+        placeholder: "يرجى كتابة اسم الشخص الذي قام بالترشيح...",
+        chips: ["ترشيح موظف داخلي", "ترشيح من صديق"]
+      },
+      "أخرى": {
+        label: "يرجى ذكر اسم المنصة أو الجهة التي تم التعرف على الوظيفة من خلالها",
+        placeholder: "مثال: موقع وظف (Wuzzuf) / فرصنا / إعلان ميداني...",
+        chips: ["موقع وظف (Wuzzuf)", "موقع فرصنا (Forasna)", "إعلان مباشر"]
+      }
+    };
+
+    function getScriptUrl() {
+      const saved = localStorage.getItem(STORAGE_URL_KEY);
+      return (saved && saved.trim()) ? saved.trim() : DEFAULT_SCRIPT_URL;
+    }
+
+    function openHrPanel() {
+      const entered = prompt("أدخلي كلمة سر إدارة الموارد البشرية (HR):");
+      if (entered === HR_PASSCODE) {
+        const panel = document.getElementById("hrSettingsPanel");
+        document.getElementById("scriptUrlInput").value = getScriptUrl();
+        renderGroupStats();
+        panel.style.display = "block";
+        panel.scrollIntoView({ behavior: "smooth" });
+      } else if (entered !== null) {
+        alert("كلمة السر غير صحيحة.");
+      }
+    }
+
+    function lockHrPanel() {
+      document.getElementById("hrSettingsPanel").style.display = "none";
+    }
+
+    function saveScriptUrl() {
+      const val = document.getElementById("scriptUrlInput").value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_URL_KEY, val);
+      } else {
+        localStorage.removeItem(STORAGE_URL_KEY);
+      }
+      alert("تم حفظ رابط Google Apps Script بنجاح.");
+    }
+
+    function toggleOtherZone() {
+      const zone = document.getElementById("zone").value;
+      const wrapper = document.getElementById("otherZoneWrapper");
+      const input = document.getElementById("otherZoneInput");
+      if (zone === "أخرى") {
+        wrapper.classList.remove("hidden");
+        input.required = true;
+      } else {
+        wrapper.classList.add("hidden");
+        input.required = false;
+        input.value = "";
+      }
+    }
+
+    function onSourceSelect(source) {
+      document.querySelectorAll(".source-card").forEach(card => {
+        if (card.dataset.source === source) {
+          card.classList.add("selected");
+        } else {
+          card.classList.remove("selected");
+        }
+      });
+
+      const cfg = SOURCE_CONFIG[source] || SOURCE_CONFIG["أخرى"];
+      const box = document.getElementById("groupDetailBox");
+      const label = document.getElementById("groupNameLabel");
+      const input = document.getElementById("groupName");
+      const chipsList = document.getElementById("quickChipsList");
+
+      box.classList.remove("hidden");
+      label.innerHTML = cfg.label + ' <span class="text-red-600">*</span>';
+      input.placeholder = cfg.placeholder;
+      input.required = true;
+
+      chipsList.innerHTML = "";
+      cfg.chips.forEach(chipText => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip-btn px-3 py-1 rounded-full border border-[#D8BFD2] bg-white text-[#561449] text-xs font-semibold cursor-pointer";
+        btn.textContent = chipText;
+        btn.onclick = () => {
+          input.value = chipText;
+          input.focus();
+        };
+        chipsList.appendChild(btn);
+      });
+    }
+
+    function formatEgyptianWhatsApp(phone) {
+      const digits = (phone || "").replace(/[^0-9]/g, "");
+      if (digits.startsWith("201") && digits.length === 12) return digits;
+      if (digits.startsWith("01") && digits.length === 11) return "2" + digits;
+      if (digits.startsWith("1") && digits.length === 10) return "20" + digits;
+      return digits;
+    }
+
+    function updateLocalGroupStats(source, groupName) {
+      let stats = [];
+      try {
+        stats = JSON.parse(localStorage.getItem(STORAGE_LEADS_KEY) || "[]");
+      } catch (e) {
+        stats = [];
+      }
+      stats.push({
+        source: source,
+        groupName: groupName.trim(),
+        timestamp: new Date().toISOString()
+      });
+      localStorage.setItem(STORAGE_LEADS_KEY, JSON.stringify(stats));
+      renderGroupStats();
+    }
+
+    function renderGroupStats() {
+      let stats = [];
+      try {
+        stats = JSON.parse(localStorage.getItem(STORAGE_LEADS_KEY) || "[]");
+      } catch (e) {
+        stats = [];
+      }
+
+      const counterEl = document.getElementById("totalLeadsCounter");
+      const listEl = document.getElementById("topGroupsList");
+      counterEl.textContent = stats.length + " تقديم";
+
+      if (!stats.length) {
+        listEl.innerHTML = "لا توجد بيانات مسجلة بعد على هذا المتصفح.";
+        return;
+      }
+
+      const counts = {};
+      stats.forEach(item => {
+        const key = item.source + " — " + item.groupName;
+        counts[key] = (counts[key] || 0) + 1;
+      });
+
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const maxCount = sorted[0][1] || 1;
+
+      listEl.innerHTML = sorted.map(([name, count], idx) => {
+        const pct = Math.round((count / maxCount) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between font-bold text-gray-800">
+              <span>${idx + 1}. ${name}</span>
+              <span class="text-[#561449]">${count}</span>
+            </div>
+            <div class="w-full h-2 bg-white rounded-full overflow-hidden border border-[#D8BFD2]">
+              <div class="h-full bg-[#561449] rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const submitBtn = document.getElementById("submitBtn");
+      const originalBtnHtml = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>جاري إرسال طلب التقديم...</span>';
+
+      const name = document.getElementById("fullName").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const age = document.getElementById("age").value.trim();
+      const qualification = document.getElementById("qualification").value;
+      const qualificationDetails = document.getElementById("qualificationDetails").value.trim();
+      const selectedZone = document.getElementById("zone").value;
+      const otherZone = document.getElementById("otherZoneInput").value.trim();
+      const finalZone = selectedZone === "أخرى" ? (otherZone || "أخرى") : selectedZone;
+      const experienceLevel = document.getElementById("experienceLevel").value;
+      const address = document.getElementById("address").value.trim();
+      const preferredTime = document.getElementById("preferredTime").value;
+      const experience = document.getElementById("experience").value.trim();
+      const sourceEl = document.querySelector('input[name="leadSource"]:checked');
+      const source = sourceEl ? sourceEl.value : "";
+      const groupName = document.getElementById("groupName").value.trim();
+
+      if (selectedZone === "أخرى" && !otherZone) {
+        alert("يرجى تحديد المنطقة الأخرى المطلوبة للعمل.");
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml;
+        document.getElementById("otherZoneInput").focus();
+        return;
+      }
+
+      const waDigits = formatEgyptianWhatsApp(phone);
+      const waMessage = `مرحباً ${name}، نتشرف بالتواصل معك من شركة ZOZ بخصوص طلب وظيفة مندوب مبيعات`;
+      const whatsappLink = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}` : "";
+      const whatsappFormula = whatsappLink ? `=HYPERLINK("${whatsappLink}", "تواصل واتساب 💬")` : "";
+
+      const payload = {
+        name,
+        fullName: name,
+        phone,
+        whatsappLink,
+        whatsappFormula,
+        age,
+        qualification,
+        qualificationDetails,
+        zone: finalZone,
+        address,
+        experienceLevel,
+        experience,
+        preferredTime,
+        source,
+        groupName,
+        submittedAt: new Date().toLocaleString("ar-EG")
+      };
+
+      updateLocalGroupStats(source, groupName);
+
+      const scriptUrl = getScriptUrl();
+      let syncMessage = "تم الحفظ محلياً (لم يتم وضع رابط الشيت بعد في الإعدادات)";
+
+      if (scriptUrl) {
+        try {
+          await fetch(scriptUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          syncMessage = "تم الإرسال للشيت مباشرة";
+        } catch (err) {
+          syncMessage = "تم الحفظ محلياً (تعذر الاتصال بالسيرفر)";
+        }
+      }
+
+      document.getElementById("zozForm").classList.add("hidden");
+      document.getElementById("successView").classList.remove("hidden");
+      document.getElementById("syncStatusBadge").textContent = "حالة الإرسال: " + syncMessage;
+      document.getElementById("submittedSummary").innerHTML = `
+        <div><strong>الاسم:</strong> ${name}</div>
+        <div><strong>رقم الهاتف:</strong> <span dir="ltr">${phone}</span></div>
+        <div><strong>السن / المؤهل:</strong> ${age} سنة — ${qualification} (${qualificationDetails})</div>
+        <div><strong>المنطقة المطلوبة:</strong> ${finalZone}</div>
+        <div><strong>مستوى الخبرة:</strong> ${experienceLevel}</div>
+        <div><strong>تفاصيل الخبرة:</strong> ${experience}</div>
+        <div><strong>العنوان:</strong> ${address}</div>
+        <div><strong>موعد المقابلة المناسب:</strong> ${preferredTime}</div>
+        <div><strong>مصدر التقديم:</strong> ${source} — ${groupName}</div>
+      `;
+
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnHtml;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetFormView() {
+      document.getElementById("zozForm").reset();
+      document.getElementById("otherZoneWrapper").classList.add("hidden");
+      document.getElementById("otherZoneInput").required = false;
+      document.getElementById("groupDetailBox").classList.add("hidden");
+      document.getElementById("groupName").required = false;
+      document.querySelectorAll(".source-card").forEach(card => card.classList.remove("selected"));
+      document.getElementById("successView").classList.add("hidden");
+      document.getElementById("zozForm").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
+```[cite: 7]
+
+---
+
+### ثانياً: كود ربط الشيت بشيت «متابعة التوظيف» للبيانات الجديدة من أول اليوم (29/11/2026)
+
+في شيت البيانات (`Interview_Sales_Outdoor_Automated`)، افتحي **الإضافات (Extensions)** ← **Apps Script**، وضعي الكود التالي (مضبوط تلقائياً ليبدأ من **2026-11-29 00:00:00** فلا يسحب بيانات قديمة من أكتوبر أو بداية نوفمبر، ويمنع التكرار، ويرمي في تبويب **`متابعة المرشحين`** داخل شيت **«متابعة التوظيف - ZOZ (نسخة نظيفة ومحدثة)»**):
+
+```javascript
+const SOURCE_TAB_NAME = "form";
+const TARGET_SHEET_ID = "1bCCNTvd844tIEN85RSwwTCcSyv9d3jk-4-bFoYRsc44";
+const TARGET_TAB_NAME = "متابعة المرشحين";
+const CUTOFF_DATE = new Date(2026, 10, 29, 0, 0, 0); // بداية من 29 نوفمبر 2026
+
+function normalizeDigits(val) {
+  let d = String(val || "").replace(/\D/g, "");
+  if (d.startsWith("01") && d.length === 11) d = "2" + d;
+  else if (d.startsWith("1") && d.length === 10) d = "20" + d;
+  return d;
+}
+
+function formatLocalPhone(val) {
+  const d = normalizeDigits(val);
+  if (d.startsWith("20") && d.length === 12) return "0" + d.slice(2);
+  return String(val || "").trim();
+}
+
+function parseRowTimestamp(val) {
+  if (!val) return null;
+  if (val instanceof Date && !isNaN(val.getTime())) return val;
+  const s = String(val).trim();
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) return parsed;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+  if (m) {
+    return new Date(
+      Number(m[3]),
+      Number(m[1]) - 1,
+      Number(m[2]),
+      Number(m[4] || 0),
+      Number(m[5] || 0),
+      Number(m[6] || 0)
+    );
+  }
+  return null;
+}
+
+function syncTodayNewLeadsToRecruitment() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const srcSheet = ss.getSheetByName(SOURCE_TAB_NAME) || ss.getActiveSheet();
+    const lastRow = srcSheet.getLastRow();
+    if (lastRow < 2) return;
+
+    const srcData = srcSheet.getRange(2, 1, lastRow - 1, Math.max(srcSheet.getLastColumn(), 12)).getValues();
+
+    const targetSs = SpreadsheetApp.openById(TARGET_SHEET_ID);
+    const targetSheet = targetSs.getSheetByName(TARGET_TAB_NAME);
+    if (!targetSheet) return;
+
+    const existingLastRow = Math.max(targetSheet.getLastRow(), 5);
+    const existingData = existingLastRow >= 6
+      ? targetSheet.getRange(6, 1, existingLastRow - 5, 18).getValues()
+      : [];
+
+    const existingKeys = new Set();
+    existingData.forEach(r => {
+      const n = String(r[0] || "").trim().toLowerCase();
+      const p = normalizeDigits(r[1]);
+      if (n || p) existingKeys.add(`${n}|${p}`);
+    });
+
+    let nextRow = 6;
+    while (
+      String(targetSheet.getRange(nextRow, 1).getValue() || "").trim() !== "" ||
+      String(targetSheet.getRange(nextRow, 12).getValue() || "").trim() !== "" ||
+      String(targetSheet.getRange(nextRow, 13).getValue() || "").trim() !== ""
+    ) {
+      nextRow++;
+    }
+
+    const tz = Session.getScriptTimeZone() || "Africa/Cairo";
+    const rowsToAppend = [];
+
+    for (let i = 0; i < srcData.length; i++) {
+      const r = srcData[i];
+      const name = String(r[1] || r[0] || "").trim();
+      const rawPhone = String(r[2] || "").trim();
+      if (!name && !rawPhone) continue;
+
+      const rowDate = parseRowTimestamp(r[0]);
+      if (rowDate && rowDate < CUTOFF_DATE) continue;
+
+      const key = `${name.toLowerCase()}|${normalizeDigits(rawPhone)}`;
+      if (existingKeys.has(key)) continue;
+
+      const waDigits = normalizeDigits(rawPhone);
+      const waMsg = `مرحباً ${name}، نتشرف بالتواصل معك من شركة ZOZ بخصوص طلب وظيفة مندوب مبيعات`;
+      const waFormula = waDigits
+        ? `=HYPERLINK("https://wa.me/${waDigits}?text=" & ENCODEURL("${waMsg.replace(/"/g, '""')}"), "تواصل واتساب 💬")`
+        : "";
+
+      const zone = String(r[3] || "").trim();
+      const age = String(r[4] || "").trim();
+      const qual = String(r[5] || "").trim();
+      const exp = String(r[6] || "").trim();
+      const preferredTime = String(r[8] || "").trim();
+      const notes = String(r[11] || "").trim();
+      const submitDateStr = rowDate
+        ? Utilities.formatDate(rowDate, tz, "yyyy-MM-dd")
+        : Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+
+      rowsToAppend.push([
+        name,                                    // A: الاسم
+        rawPhone ? "'" + formatLocalPhone(rawPhone) : "", // B: رقم الموبايل
+        waFormula,                               // C: رابط واتساب مباشر
+        zone,                                    // D: المنطقة المطلوبة
+        "",                                      // E: العنوان التفصيلي
+        age,                                     // F: السن
+        qual,                                    // G: المؤهل
+        "إعلان جديد",                             // H: مصدر التقديم
+        "",                                      // I: اسم الجروب / التفاصيل
+        exp,                                     // J: الخبرة السابقة في المبيعات
+        "لم يتم التواصل",                        // K: حالة المقابلة
+        "",                                      // L: تاريخ التدريب
+        "",                                      // M: نتيجة التدريب
+        "لم يتم التواصل",                        // N: تم التواصل واتساب؟
+        "",                                      // O: وقت وتاريخ التواصل
+        preferredTime,                           // P: الموعد المناسب
+        notes,                                   // Q: ملاحظات
+        submitDateStr                            // R: تاريخ التقديم
+      ]);
+
+      existingKeys.add(key);
+    }
+
+    if (rowsToAppend.length > 0) {
+      targetSheet.getRange(nextRow, 1, rowsToAppend.length, 18).setValues(rowsToAppend);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
